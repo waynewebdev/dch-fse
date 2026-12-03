@@ -76,6 +76,19 @@ add_action( 'wp_enqueue_scripts', static function (): void {
 		);
 	}
 
+	// GA4 lead events (form submits, phone and email taps). Every page has the
+	// header phone link and most have a contact form.
+	$lead_js = get_template_directory() . '/assets/js/lead-tracking.js';
+	if ( file_exists( $lead_js ) ) {
+		wp_enqueue_script(
+			'dch-fse-lead-tracking',
+			get_template_directory_uri() . '/assets/js/lead-tracking.js',
+			[],
+			(string) filemtime( $lead_js ),
+			[ 'in_footer' => true, 'strategy' => 'defer' ]
+		);
+	}
+
 	// Pages that use the animation runtime (data-dch-anim, sliders, counters).
 	$anim_pages = is_front_page()
 		|| is_page( [ 'projects', 'contact', 'about', 'services' ] )

@@ -396,3 +396,104 @@ add_action( 'init', static function (): void {
 		'supports'        => [ 'html' => false ],
 	] );
 } );
+
+/* -------------------------------------------------------------------------
+ *  Projects strip: show work from this area
+ * ------------------------------------------------------------------------- */
+
+/** Most project cards an area page shows. */
+const DCH_FSE_AREA_PROJECTS_MAX = 4;
+
+/**
+ * Project pages built in an area, in the Projects page order. A project
+ * belongs to an area when its "Location" (or, failing that, "Setting") detail
+ * names the area or one of the area's listed communities, e.g. "Cordillera
+ * Ranch" puts a project on the Boerne page.
+ *
+ * @return array<int, array{post: WP_Post, place: string}>
+ */
+function dch_fse_area_projects( string $area_slug ): array {
+	$area = dch_fse_area_data()[ $area_slug ] ?? null;
+	if ( ! $area || ! function_exists( 'dch_fse_projects_parent_id' ) || ! dch_fse_projects_parent_id() ) {
+		return [];
+	}
+
+	$decode = static fn ( string $s ): string => html_entity_decode( $s, ENT_QUOTES, 'UTF-8' );
+	$places = array_map( $decode, array_merge( [ $area['name'] ], $area['communities']['items'] ?? [] ) );
+
+	$projects = get_pages( [
+		'child_of'    => dch_fse_projects_parent_id(),
+		'parent'      => dch_fse_projects_parent_id(),
+		'post_status' => 'publish',
+		'sort_column' => 'menu_order,post_title',
+	] );
+
+	$out = [];
+	foreach ( $projects as $project ) {
+		$details = [];
+		foreach ( dch_fse_project_parse_content( (string) $project->post_content )['meta'] as $row ) {
+			$details[ strtolower( $row['label'] ) ] = $row['value'];
+		}
+		$where = $details['location'] ?? $details['setting'] ?? '';
+		foreach ( $places as $place ) {
+			if ( '' !== $where && false !== stripos( $where, $place ) ) {
+				$out[] = [ 'post' => $project, 'place' => $place ];
+				break;
+			}
+		}
+		if ( count( $out ) >= DCH_FSE_AREA_PROJECTS_MAX ) {
+			break;
+		}
+	}
+	return $out;
+}
+
+/**
+ * The area template's project strip is a hardcoded set of four featured
+ * projects. On each area page, lead with projects built in that area and keep
+ * the featured ones only to fill the remaining slots.
+ */
+add_filter( 'render_block_core/html', static function ( string $html ): string {
+	if ( ! str_contains( $html, 'dch-projects__grid' ) || ! dch_fse_is_area_child() ) {
+		return $html;
+	}
+	$post = get_queried_object();
+	$local = dch_fse_area_projects( $post instanceof WP_Post ? $post->post_name : '' );
+	if ( ! $local ) {
+		return $html;
+	}
+
+	$panels = [];
+	$hrefs  = [];
+	foreach ( $local as $item ) {
+		$url   = get_permalink( $item['post'] );
+		$image = get_the_post_thumbnail_url( $item['post'], 'large' );
+		$place = str_ends_with( $item['place'], 'Hill Country' ) ? 'the Texas Hill Country' : $item['place'];
+		$panels[] = sprintf(
+			'<a class="dch-projects__panel" href="%1$s"><div class="dch-projects__media"%2$s></div><div class="dch-projects__caption"><h3 class="dch-projects__title">%3$s</h3><p class="dch-projects__sub">Custom Home in %4$s</p></div></a>',
+			esc_url( $url ),
+			$image ? ' style="background-image: url(\'' . esc_url( $image ) . '\');"' : '',
+			esc_html( get_the_title( $item['post'] ) ),
+			esc_html( $place )
+		);
+		$hrefs[] = untrailingslashit( (string) wp_parse_url( $url, PHP_URL_PATH ) );
+	}
+
+	// Fill the remaining slots with the template's featured projects.
+	preg_match_all( '#<a class="dch-projects__panel" href="([^"]+)">.*?</a>#s', $html, $featured, PREG_SET_ORDER );
+	foreach ( $featured as $m ) {
+		if ( count( $panels ) >= DCH_FSE_AREA_PROJECTS_MAX ) {
+			break;
+		}
+		if ( ! in_array( untrailingslashit( (string) wp_parse_url( $m[1], PHP_URL_PATH ) ), $hrefs, true ) ) {
+			$panels[] = $m[0];
+		}
+	}
+
+	return (string) preg_replace_callback(
+		'#(<div class="dch-projects__grid"[^>]*>).*?(</div>\s*<div class="dch-projects__cta-wrap")#s',
+		static fn ( array $m ): string => $m[1] . implode( '', $panels ) . $m[2],
+		$html,
+		1
+	);
+} );

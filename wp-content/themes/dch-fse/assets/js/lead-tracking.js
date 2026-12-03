@@ -32,7 +32,8 @@
 			var cls = ( section.className || '' ).toString().split( /\s+/ ).filter( function ( c ) {
 				return c.indexOf( 'dch-' ) === 0;
 			} )[ 0 ];
-			if ( cls ) return cls.replace( /^dch-/, '' );
+			// "dch-contact-page__label" -> "contact-page"
+			if ( cls ) return cls.replace( /^dch-/, '' ).split( '__' )[ 0 ];
 		}
 		return 'content';
 	}

@@ -2775,6 +2775,8 @@ nav.dch-footer__col:not(:has(.dch-footer__heading)) { padding-top: 47px; }
 }
 .dch-post__content > * + * { margin-top: 26px; }
 .dch-post__content p { margin: 0; }
+/* Same specificity as the line above, so it wins and restores the 26px rhythm between paragraphs. */
+.dch-post__content > * + p { margin-top: 26px; }
 .dch-post__content h2,
 .dch-post__content h3,
 .dch-post__content h4 {

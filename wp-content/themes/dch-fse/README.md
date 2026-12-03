@@ -46,7 +46,9 @@ dch-fse/
 │   ├── seo.php              # Unified SEO output (title, meta, OG, Twitter)
 │   ├── schema.php           # JSON-LD builders (Org, WebSite, BlogPosting…)
 │   ├── sitemap.php          # /sitemap.xml handler + transient cache
-│   └── robots.php           # /robots.txt + wp_robots noindex rules
+│   ├── robots.php           # /robots.txt + wp_robots noindex rules
+│   ├── yoast.php            # Yoast integration (active only when Yoast is)
+│   └── redirects.php        # 301s for legacy URLs that would otherwise 404
 ├── parts/
 │   ├── header.html          # Skip link, site title, primary nav
 │   └── footer.html          # Org info, footer nav, copyright
@@ -170,6 +172,18 @@ The featured image is automatically used as the LCP image: the theme emits a `<l
 ---
 
 ## SEO output reference
+
+> **When Yoast SEO is active (as on production), Yoast owns all of this.** `dch_fse_yoast_active()` switches off the theme's title, meta, canonical, robots, Open Graph, schema, sitemap, robots.txt, and post SEO box, so nothing is printed twice. [`inc/yoast.php`](inc/yoast.php) then:
+>
+> - removes core's block-theme `<title>` (Yoast prints its own)
+> - replaces Yoast's Organization with the theme's `GeneralContractor` entity and founder `Person` from `content/site.php`, and credits blog posts to the founder
+> - noindexes author/date archives and tag/category archives with fewer than 3 posts, and keeps them out of the sitemap
+> - falls back to the hero lede (service/area pages) or overview paragraph (projects) when a page has no Yoast description
+> - drops the old Brixey theme's demo images (`custom-img-NNN-copyright`) from share images and falls back to the featured image, then `assets/images/og-default.jpg`
+>
+> Company facts (founded 2015, building since 2007) live in `inc/setup.php`; year figures and counters in templates are server-rendered from them.
+
+The rest of this section describes the theme's own pipeline, used when Yoast is not active.
 
 Every page (post, page, archive, etc.) gets a uniform set of meta tags emitted from [`inc/seo.php`](inc/seo.php). The data flows through `dch_fse_seo_context()`, a single resolver that knows where each field comes from.
 

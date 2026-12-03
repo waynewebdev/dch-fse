@@ -71,6 +71,9 @@ function dch_fse_image_dimensions( string $url ): array {
  * ------------------------------------------------------------------------- */
 
 add_filter( 'pre_get_document_title', static function ( string $title ): string {
+	if ( dch_fse_yoast_active() ) {
+		return $title;
+	}
 	$resolved = dch_fse_resolve_seo_title();
 	return '' !== $resolved ? $resolved : $title;
 } );
@@ -248,6 +251,9 @@ function dch_fse_seo_context(): array {
  * directives like max-image-preview).
  */
 add_filter( 'wp_robots', static function ( array $robots ): array {
+	if ( dch_fse_yoast_active() ) {
+		return $robots;
+	}
 	$ctx    = dch_fse_seo_context();
 	$tokens = array_map( 'trim', explode( ',', strtolower( $ctx['robots'] ) ) );
 
@@ -272,7 +278,17 @@ add_filter( 'wp_robots', static function ( array $robots ): array {
 
 add_action( 'wp_head', 'dch_fse_render_seo_meta', 1 );
 
+// Our <link rel="canonical"> replaces core's (Yoast removes core's itself).
+add_action( 'wp_head', static function (): void {
+	if ( ! dch_fse_yoast_active() ) {
+		remove_action( 'wp_head', 'rel_canonical' );
+	}
+}, 0 );
+
 function dch_fse_render_seo_meta(): void {
+	if ( dch_fse_yoast_active() ) {
+		return; // Yoast emits description, canonical, OG, and Twitter tags.
+	}
 	$ctx = dch_fse_seo_context();
 
 	if ( '' !== $ctx['description'] ) {

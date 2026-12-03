@@ -5,6 +5,9 @@
  * /sitemap.xml is registered as a rewrite rule and served by a custom handler.
  * Output is cached in a transient for 1 hour and busted on save_post,
  * delete_post, and after the page registry sync runs.
+ *
+ * Stands down entirely when Yoast is active: Yoast serves /sitemap_index.xml
+ * (and redirects /sitemap.xml to it), so there is one sitemap, not two.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -16,6 +19,9 @@ const DCH_FSE_SITEMAP_TRANSIENT = 'dch_fse_sitemap_xml';
  * ------------------------------------------------------------------------- */
 
 add_action( 'init', static function (): void {
+	if ( dch_fse_yoast_active() ) {
+		return;
+	}
 	add_rewrite_rule( '^sitemap\.xml/?$', 'index.php?dch_fse_sitemap=1', 'top' );
 } );
 
@@ -38,12 +44,15 @@ add_filter( 'redirect_canonical', static function ( ?string $redirect_url, strin
  * Self-healing rewrite flush. Bump DCH_FSE_REWRITE_VERSION whenever the set of
  * rewrite rules changes; the next request flushes once and stamps the version.
  */
-const DCH_FSE_REWRITE_VERSION = '1';
+const DCH_FSE_REWRITE_VERSION = '2';
 
 add_action( 'init', static function (): void {
-	if ( get_option( 'dch_fse_rewrite_version' ) !== DCH_FSE_REWRITE_VERSION ) {
+	// Keyed on the Yoast state too, so activating/deactivating Yoast re-flushes
+	// and /sitemap.xml switches owner cleanly.
+	$version = DCH_FSE_REWRITE_VERSION . ( dch_fse_yoast_active() ? '-yoast' : '' );
+	if ( get_option( 'dch_fse_rewrite_version' ) !== $version ) {
 		flush_rewrite_rules( false );
-		update_option( 'dch_fse_rewrite_version', DCH_FSE_REWRITE_VERSION );
+		update_option( 'dch_fse_rewrite_version', $version );
 	}
 }, 99 );
 

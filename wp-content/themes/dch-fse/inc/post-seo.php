@@ -13,6 +13,9 @@ const DCH_FSE_POST_SEO_OG_META     = '_dch_seo_og_image';
 const DCH_FSE_POST_SEO_ROBOTS_META = '_dch_seo_robots';
 
 add_action( 'add_meta_boxes', static function (): void {
+	if ( dch_fse_yoast_active() ) {
+		return; // One SEO box per post: Yoast's.
+	}
 	add_meta_box(
 		'dch_fse_seo',
 		__( 'SEO', 'dch-fse' ),

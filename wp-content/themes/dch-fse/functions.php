@@ -25,6 +25,8 @@ $dch_fse_modules = [
 	'schema',
 	'sitemap',
 	'robots',
+	'yoast',
+	'redirects',
 ];
 
 foreach ( $dch_fse_modules as $dch_fse_module ) {

@@ -71,7 +71,7 @@ function dch_fse_service_child_data(): array {
 		'custom-home-building' => [
 			'eyebrow'   => 'Custom Home Building',
 			'title'     => 'Custom Home Builder in San Antonio &amp; Central Texas',
-			'lede'      => 'Already have house plans, or know exactly what you want to build? Dynamic Custom Homes builds your home to spec on your lot anywhere in Central Texas. With over ' . dch_fse_years_in_business() . ' years of experience, owner Joshua Maas and our team turn finished plans into a finished home, with transparent cost-plus pricing and clear communication at every stage.',
+			'lede'      => 'Already have house plans, or know exactly what you want to build? Dynamic Custom Homes builds your home to spec on your lot anywhere in Central Texas. With over ' . dch_fse_years_building() . ' years of experience, owner Joshua Maas and our team turn finished plans into a finished home, with transparent cost-plus pricing and clear communication at every stage.',
 			'image'     => '/wp-content/themes/dch-fse/assets/images/svc-custom-hero.webp',
 			'image_alt' => 'Custom Hill Country home built to spec by Dynamic Custom Homes',
 			'card_desc' => 'Have a plan already? We build your custom home to spec on your lot anywhere in Central Texas, tailored to your vision, budget, and timeline.',
@@ -129,8 +129,8 @@ function dch_fse_service_child_data(): array {
 				[
 					'type'    => 'split',
 					'eyebrow' => 'Why Choose Dynamic Custom Homes',
-					'heading' => 'Remodeling expertise built on ' . dch_fse_years_in_business() . ' years of custom-home craft',
-					'body'    => '<p>With over ' . dch_fse_years_in_business() . ' years of experience building and remodeling homes across San Antonio, Boerne, New Braunfels, and the Hill Country, we understand what it takes to update an established home without disrupting the life around it.</p><p>Our approach combines transparent communication, quality materials, and skilled craftsmanship to deliver results that exceed expectations, on the schedule and the budget we set together.</p>',
+					'heading' => 'Remodeling expertise built on ' . dch_fse_years_building() . ' years of custom-home craft',
+					'body'    => '<p>With over ' . dch_fse_years_building() . ' years of experience building and remodeling homes across San Antonio, Boerne, New Braunfels, and the Hill Country, we understand what it takes to update an established home without disrupting the life around it.</p><p>Our approach combines transparent communication, quality materials, and skilled craftsmanship to deliver results that exceed expectations, on the schedule and the budget we set together.</p>',
 					'image'   => '/wp-content/themes/dch-fse/assets/images/svc-remodel-detail.webp',
 					'image_alt' => 'Luxury master bathroom remodel by Dynamic Custom Homes',
 				],

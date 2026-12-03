@@ -95,12 +95,82 @@ add_action( 'init', static function (): void {
 } );
 
 /**
- * Year Dynamic Custom Homes was founded. Single source of truth for every
- * "years in business" figure so they stay accurate and update each year.
+ * Company facts. Single source of truth for every year figure on the site, in
+ * schema, and in copy, so the numbers agree everywhere and update each year:
+ *
+ *   - DCH_FSE_FOUNDED_YEAR   — Dynamic Custom Homes the company was founded.
+ *   - DCH_FSE_BUILDING_SINCE — Josh Maas has been building homes since.
+ *
+ * "Years of experience" copy uses BUILDING_SINCE; "founded / since" copy about
+ * the company uses FOUNDED_YEAR.
  */
-const DCH_FSE_FOUNDED_YEAR = 2015;
+const DCH_FSE_FOUNDED_YEAR   = 2015;
+const DCH_FSE_BUILDING_SINCE = 2007;
 
-/** Whole years in business as of now (never below 1). */
+/** Whole years the company has been in business (never below 1). */
 function dch_fse_years_in_business(): int {
 	return max( 1, (int) current_time( 'Y' ) - DCH_FSE_FOUNDED_YEAR );
+}
+
+/** Whole years Josh has been building homes (never below 1). */
+function dch_fse_years_building(): int {
+	return max( 1, (int) current_time( 'Y' ) - DCH_FSE_BUILDING_SINCE );
+}
+
+/** Whole years since a given year (never below 1). */
+function dch_fse_years_since( int $year ): int {
+	return max( 1, (int) current_time( 'Y' ) - $year );
+}
+
+/**
+ * Server-render the year figures and counters in block templates, so crawlers
+ * and AI tools (which mostly don't run JS) read the real numbers instead of the
+ * "0" placeholder a counter starts from. JS still updates/animates them:
+ *
+ *   <span data-dch-years-since="2007">N</span>  → N = years since 2007
+ *   <span data-dch-counter data-since="2007" …>0</span> → years since 2007
+ *   <span data-dch-counter … data-to="95" …>0</span>    → 95
+ *   <span data-dch-year>2026</span>              → current year
+ */
+add_filter( 'render_block', static function ( string $html ): string {
+	if ( ! str_contains( $html, 'data-dch-' ) ) {
+		return $html;
+	}
+
+	$html = preg_replace_callback(
+		'#(<span\b[^>]*\bdata-dch-years-since="(\d{4})"[^>]*>)[^<]*(</span>)#',
+		static fn ( array $m ): string => $m[1] . dch_fse_years_since( (int) $m[2] ) . $m[3],
+		$html
+	);
+
+	$html = preg_replace_callback(
+		'#(<span\b[^>]*\bdata-dch-counter\b[^>]*>)[^<]*(</span>)#',
+		static function ( array $m ): string {
+			if ( preg_match( '#\bdata-since="(\d{4})"#', $m[1], $since ) ) {
+				$value = dch_fse_years_since( (int) $since[1] );
+			} elseif ( preg_match( '#\bdata-to="(-?\d+)"#', $m[1], $to ) ) {
+				$value = (int) $to[1];
+			} else {
+				return $m[0];
+			}
+			return $m[1] . $value . $m[2];
+		},
+		$html
+	);
+
+	return (string) preg_replace(
+		'#(<span\b[^>]*\bdata-dch-year\b[^>]*>)[^<]*(</span>)#',
+		'${1}' . current_time( 'Y' ) . '${2}',
+		$html
+	);
+} );
+
+/**
+ * True when Yoast SEO is active. Yoast owns titles, meta descriptions, Open
+ * Graph, canonicals, robots meta, the XML sitemap, and the schema graph; the
+ * theme's own SEO modules step aside and feed company data into Yoast instead
+ * (see inc/yoast.php).
+ */
+function dch_fse_yoast_active(): bool {
+	return defined( 'WPSEO_VERSION' );
 }

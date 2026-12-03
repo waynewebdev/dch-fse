@@ -25,12 +25,22 @@ function dch_fse_schema_organization(): array {
 	$site = dch_fse_site() ?: [];
 	$org  = $site['organization'] ?? [];
 
+	$types = array_values( array_filter( (array) ( $org['types'] ?? [] ) ) );
+
 	$node = [
-		'@type' => 'Organization',
+		'@type' => $types ? ( 1 === count( $types ) ? $types[0] : $types ) : 'Organization',
 		'@id'   => dch_fse_schema_id( 'organization' ),
 		'name'  => (string) ( $org['legal_name'] ?? ( $site['name'] ?? get_bloginfo( 'name' ) ) ),
 		'url'   => (string) ( $site['url'] ?? home_url( '/' ) ),
 	];
+
+	if ( ! empty( $org['description'] ) ) {
+		$node['description'] = (string) $org['description'];
+	}
+
+	if ( defined( 'DCH_FSE_FOUNDED_YEAR' ) ) {
+		$node['foundingDate'] = (string) DCH_FSE_FOUNDED_YEAR;
+	}
 
 	if ( ! empty( $org['logo'] ) ) {
 		$node['logo'] = [
@@ -61,6 +71,66 @@ function dch_fse_schema_organization(): array {
 	}
 	if ( ! empty( $org['sameAs'] ) && is_array( $org['sameAs'] ) ) {
 		$node['sameAs'] = array_values( array_filter( $org['sameAs'] ) );
+	}
+
+	// LocalBusiness-only properties: a plain Organization doesn't take these.
+	if ( $types && array_diff( $types, [ 'Organization' ] ) ) {
+		if ( ! empty( $org['image'] ) ) {
+			$node['image'] = dch_fse_resolve_image_url( (string) $org['image'] );
+		}
+		if ( ! empty( $org['area_served'] ) && is_array( $org['area_served'] ) ) {
+			$node['areaServed'] = array_map(
+				static fn ( string $place ): array => [ '@type' => 'Place', 'name' => $place ],
+				array_values( array_filter( $org['area_served'] ) )
+			);
+		}
+	}
+
+	if ( ! empty( $org['knows_about'] ) && is_array( $org['knows_about'] ) ) {
+		$node['knowsAbout'] = array_values( array_filter( $org['knows_about'] ) );
+	}
+
+	if ( ! empty( $org['founder']['name'] ) ) {
+		$node['founder'] = [ '@id' => dch_fse_schema_id( 'founder' ) ];
+	}
+
+	return $node;
+}
+
+/**
+ * The owner as a Person entity. Referenced as Organization.founder and as the
+ * author of blog posts (which are written in Josh's voice).
+ */
+function dch_fse_schema_founder(): array {
+	$founder = ( dch_fse_site( 'organization' ) ?: [] )['founder'] ?? [];
+	if ( empty( $founder['name'] ) ) {
+		return [];
+	}
+
+	$node = [
+		'@type'    => 'Person',
+		'@id'      => dch_fse_schema_id( 'founder' ),
+		'name'     => (string) $founder['name'],
+		'worksFor' => [ '@id' => dch_fse_schema_id( 'organization' ) ],
+	];
+	if ( ! empty( $founder['alternate_name'] ) ) {
+		$node['alternateName'] = (string) $founder['alternate_name'];
+	}
+	if ( ! empty( $founder['job_title'] ) ) {
+		$node['jobTitle'] = (string) $founder['job_title'];
+	}
+	if ( ! empty( $founder['url_path'] ) ) {
+		$node['url'] = home_url( (string) $founder['url_path'] );
+	}
+	if ( ! empty( $founder['image'] ) ) {
+		$node['image'] = dch_fse_resolve_image_url( (string) $founder['image'] );
+	}
+	if ( defined( 'DCH_FSE_BUILDING_SINCE' ) ) {
+		$node['description'] = sprintf(
+			'Custom home builder since %d and founder of Dynamic Custom Homes (%d). Learned the trade from his grandfather, a San Antonio custom home builder.',
+			DCH_FSE_BUILDING_SINCE,
+			DCH_FSE_FOUNDED_YEAR
+		);
 	}
 
 	return $node;
@@ -158,10 +228,11 @@ function dch_fse_schema_blogposting( int $post_id ): array {
 		'headline'         => get_the_title( $post_id ),
 		'datePublished'    => mysql2date( 'c', $post->post_date_gmt, false ),
 		'dateModified'     => mysql2date( 'c', $post->post_modified_gmt, false ),
-		'author'           => [
-			'@type' => 'Person',
-			'name'  => $author ? $author->display_name : '',
-		],
+		// Posts are written in Josh's voice; credit the founder entity rather
+		// than whichever WP user account published them.
+		'author'           => dch_fse_schema_founder()
+			? [ '@id' => dch_fse_schema_id( 'founder' ) ]
+			: [ '@type' => 'Person', 'name' => $author ? $author->display_name : '' ],
 		'publisher'        => [ '@id' => dch_fse_schema_id( 'organization' ) ],
 	];
 
@@ -213,18 +284,23 @@ function dch_fse_schema_faqpage( array $faq ): array {
 add_action( 'wp_head', 'dch_fse_render_schema', 5 );
 
 function dch_fse_render_schema(): void {
+	if ( dch_fse_yoast_active() ) {
+		return; // Our entities are merged into Yoast's graph in inc/yoast.php.
+	}
 	if ( is_404() ) {
 		return;
 	}
 
 	$graph = [];
 
+	// Organization (and its founder) on every view — single canonical entity.
+	$graph[] = dch_fse_schema_organization();
+	$founder = dch_fse_schema_founder();
+	if ( $founder ) {
+		$graph[] = $founder;
+	}
 	if ( is_front_page() ) {
-		$graph[] = dch_fse_schema_organization();
 		$graph[] = dch_fse_schema_website();
-	} else {
-		// Reference Organization on every other view too — single canonical entity.
-		$graph[] = dch_fse_schema_organization();
 	}
 
 	if ( ! is_front_page() ) {

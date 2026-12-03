@@ -7,6 +7,9 @@ defined( 'ABSPATH' ) || exit;
  * Custom robots.txt. Replaces WP's default with a tighter, sitemap-aware version.
  */
 add_filter( 'robots_txt', static function ( string $output, $public ): string {
+	if ( dch_fse_yoast_active() ) {
+		return $output; // Yoast writes robots.txt and lists its own sitemap index.
+	}
 	if ( ! $public ) {
 		// Site is set to discourage indexing — keep WP's default disallow-all.
 		return $output;
